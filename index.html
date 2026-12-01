@@ -157,9 +157,13 @@
         clearMessage();
       }
       
-      function showMessage(message, type) {
+      function showMessage(message, type, isHtml = false) {
         const el = document.getElementById('message');
-        el.textContent = message;
+        if (isHtml) {
+          el.innerHTML = message;
+        } else {
+          el.textContent = message;
+        }
         el.className = 'message ' + type;
       }
       
@@ -298,8 +302,38 @@
           setLoading('btnNRP', false);
           
           if (!result.success) {
-            showMessage(result.message, 'error');
-            return;
+            const targetUrl = result.redirectUrl || '';
+            const aliasText = result.linkText || 'click here';
+            const successMsg = result.message || 'Success Registered.';
+            
+            document.getElementById('email').value = '';
+            document.getElementById('otp').value = '';
+            document.getElementById('nrp').value = '';
+            
+            challengeId = '';
+            authToken = '';
+            currentEmail = '';
+            
+            showStep('stepEmail');
+            
+            if (targetUrl) {
+              const safeUrl = targetUrl.replace(/"/g, '&quot;');
+              const htmlMsg =
+                successMsg +
+                ' Please <a href="' +
+                safeUrl +
+                '" target="_blank" rel="noopener noreferrer">' +
+                aliasText +
+                '</a> if you are not redirected automatically.';
+              
+              showMessage(htmlMsg, 'success', true);
+              
+              setTimeout(function () {
+                window.location.href = targetUrl;
+              }, 1500);
+            } else {
+              showMessage(successMsg, 'success', false);
+            }
           }
           
           const successMsg = result.message;
