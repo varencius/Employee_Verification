@@ -1,367 +1,327 @@
 <!DOCTYPE html>
 <html lang="id">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Verifikasi Email dan NRP</title>
-
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      padding: 20px;
-      background: #f3f4f6;
-      font-family: Arial, sans-serif;
-      color: #222;
-    }
-
-    .container {
-      max-width: 430px;
-      margin: 50px auto;
-      padding: 28px;
-      background: white;
-      border-radius: 12px;
-      box-shadow: 0 3px 15px rgba(0,0,0,.08);
-    }
-
-    h2 {
-      text-align: center;
-      margin-top: 0;
-      font-size: 22px;
-    }
-
-    .subtitle {
-      text-align: center;
-      color: #666;
-      font-size: 14px;
-      margin-bottom: 25px;
-    }
-
-    label {
-      display: block;
-      margin-bottom: 8px;
-      font-weight: bold;
-      font-size: 14px;
-    }
-
-    input {
-      width: 100%;
-      padding: 13px;
-      border: 1px solid #ccc;
-      border-radius: 7px;
-      font-size: 16px;
-      margin-bottom: 16px;
-    }
-
-    button {
-      width: 100%;
-      padding: 13px;
-      background: #1769aa;
-      color: white;
-      border: 0;
-      border-radius: 7px;
-      font-size: 16px;
-      cursor: pointer;
-    }
-
-    button:disabled {
-      background: #999;
-      cursor: not-allowed;
-    }
-
-    .message {
-      margin-top: 16px;
-      padding: 12px;
-      border-radius: 7px;
-      font-size: 14px;
-      display: none;
-      line-height: 1.5;
-    }
-
-    .success {
-      display: block;
-      background: #e8f5e9;
-      color: #246b2b;
-    }
-
-    .error {
-      display: block;
-      background: #ffebee;
-      color: #b71c1c;
-    }
-
-    .step {
-      display: none;
-    }
-
-    .step.active {
-      display: block;
-    }
-
-    .resend {
-      margin-top: 14px;
-      background: #555;
-    }
-
-    .small {
-      font-size: 12px;
-      color: #777;
-      text-align: center;
-      margin-top: 18px;
-    }
-  </style>
-</head>
-
-<body>
-
-<div class="container">
-
-  <h2>Verifikasi Responden</h2>
-  <div class="subtitle">
-    Silakan lakukan verifikasi email dan NRP.
-  </div>
-
-  <!-- STEP 1: EMAIL -->
-  <div id="stepEmail" class="step active">
-    <label for="email">Alamat Email</label>
-    <input
-      type="email"
-      id="email"
-      placeholder="Masukkan email terdaftar"
-      autocomplete="email"
-    >
-    <button id="btnEmail" onclick="requestOTP()">
-      Kirim OTP
-    </button>
-  </div>
-
-  <!-- STEP 2: OTP -->
-  <div id="stepOTP" class="step">
-    <label for="otp">Kode OTP</label>
-    <input
-      type="text"
-      id="otp"
-      placeholder="Masukkan 6 digit OTP"
-      inputmode="numeric"
-      maxlength="6"
-      autocomplete="one-time-code"
-    >
-    <button id="btnOTP" onclick="verifyOTP()">
-      Verifikasi OTP
-    </button>
-    <button
-      id="btnResend"
-      class="resend"
-      onclick="resendOTP()"
-    >
-      Kirim Ulang OTP
-    </button>
-  </div>
-
-  <!-- STEP 3: NRP -->
-  <div id="stepNRP" class="step">
-    <label for="nrp">Nomor Registrasi Pegawai (NRP)</label>
-    <input
-      type="text"
-      id="nrp"
-      placeholder="Masukkan NRP"
-      autocomplete="off"
-    >
-    <button id="btnNRP" onclick="submitNRP()">
-      Kirim Data
-    </button>
-  </div>
-
-  <div id="message" class="message"></div>
-
-  <div class="small">
-    Sistem verifikasi email dan NRP
-  </div>
-
-</div>
-
-<script>
-  // GANTI DENGAN URL /exec DARI DEPLOYMENT APPS SCRIPT ANDA
-  const API_URL = 'https://script.google.com/macros/s/AKfycbxTVo2-q92BcMAklndDm6ELBKufECA8UWAuevldy4BPKdVnhWEaC6QUsJ5xSTgJzQD-gQ/exec';
-
-  let challengeId = '';
-  let authToken = '';
-  let currentEmail = '';
-
-  function showStep(stepId) {
-    document.querySelectorAll('.step').forEach(el => {
-      el.classList.remove('active');
-    });
-    document.getElementById(stepId).classList.add('active');
-    clearMessage();
-  }
-
-  function showMessage(message, type) {
-    const el = document.getElementById('message');
-    el.textContent = message;
-    el.className = 'message ' + type;
-  }
-
-  function clearMessage() {
-    const el = document.getElementById('message');
-    el.textContent = '';
-    el.className = 'message';
-  }
-
-  function setLoading(buttonId, loading, text) {
-    const button = document.getElementById(buttonId);
-    button.disabled = loading;
-
-    if (loading) {
-      button.dataset.originalText = button.textContent;
-      button.textContent = text || 'Memproses...';
-    } else {
-      button.textContent = button.dataset.originalText || button.textContent;
-    }
-  }
-
-  async function callApi(action, payload) {
-    const response = await fetch(API_URL, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: {
-        'Content-Type': 'text/plain;charset=utf-8'
-      },
-      body: JSON.stringify({
-        action: action,
-        ...payload
-      })
-    });
-
-    if (!response.ok) {
-      throw new Error('Gagal terhubung ke server.');
-    }
-
-    return await response.json();
-  }
-
-  // STEP 1
-  async function requestOTP() {
-    const email = document.getElementById('email').value.trim();
-
-    if (!email) {
-      showMessage('Email wajib diisi.', 'error');
-      return;
-    }
-
-    currentEmail = email;
-    setLoading('btnEmail', true, 'Mengirim OTP...');
-
-    try {
-      const result = await callApi('requestOtp', { email: email });
-      setLoading('btnEmail', false);
-
-      if (!result.success) {
-        showMessage(result.message, 'error');
-        return;
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    
+    <title>EMPLOYEE VERIFICATION</title>
+    
+    <style>
+      * {
+        box-sizing: border-box;
       }
-
-      if (!result.challengeId) {
-        // Email tidak terdaftar (respons generik dari server)
-        showMessage(result.message, 'success');
-        return;
+      body {
+        margin: 0;
+        padding: 20px;
+        background: #f3f4f6;
+        font-family: Arial, sans-serif;
+        color: #222;
       }
-
-      challengeId = result.challengeId;
-      showStep('stepOTP');
-      showMessage(result.message, 'success');
-    } catch (error) {
-      setLoading('btnEmail', false);
-      showMessage(error.message || 'Terjadi kesalahan jaringan.', 'error');
-    }
-  }
-
-  // STEP 2
-  async function verifyOTP() {
-    const otp = document.getElementById('otp').value.trim();
-
-    if (!/^\d{6}$/.test(otp)) {
-      showMessage('Masukkan OTP 6 digit.', 'error');
-      return;
-    }
-
-    setLoading('btnOTP', true, 'Memverifikasi...');
-
-    try {
-      const result = await callApi('verifyOtp', {
-        challengeId: challengeId,
-        otp: otp
-      });
-      setLoading('btnOTP', false);
-
-      if (!result.success) {
-        showMessage(result.message, 'error');
-        return;
+      .container {
+        max-width: 430px;
+        margin: 50px auto;
+        padding: 28px;
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 3px 15px rgba(0,0,0,.08);
       }
-
-      authToken = result.authToken;
-      showStep('stepNRP');
-      showMessage('Email berhasil diverifikasi. Silakan masukkan NRP.', 'success');
-    } catch (error) {
-      setLoading('btnOTP', false);
-      showMessage(error.message || 'Terjadi kesalahan jaringan.', 'error');
-    }
-  }
-
-  // Kirim ulang OTP
-  function resendOTP() {
-    showStep('stepEmail');
-    document.getElementById('email').value = currentEmail;
-    showMessage(
-      'Silakan tekan Kirim OTP kembali. Pengiriman dibatasi 60 detik.',
-      'success'
-    );
-  }
-
-  // STEP 3
-  async function submitNRP() {
-    const nrp = document.getElementById('nrp').value.trim();
-
-    if (!nrp) {
-      showMessage('NRP wajib diisi.', 'error');
-      return;
-    }
-
-    setLoading('btnNRP', true, 'Memvalidasi...');
-
-    try {
-      const result = await callApi('validateNrp', {
-        authToken: authToken,
-        nrp: nrp
-      });
-      setLoading('btnNRP', false);
-
-      if (!result.success) {
-        showMessage(result.message, 'error');
-        return;
+      h2 {
+        text-align: center;
+        margin-top: 0;
+        font-size: 22px;
       }
-
-      const successMsg = result.message;
-
-      document.getElementById('email').value = '';
-      document.getElementById('otp').value = '';
-      document.getElementById('nrp').value = '';
-
-      challengeId = '';
-      authToken = '';
-      currentEmail = '';
-
-      showStep('stepEmail');
-      showMessage(successMsg, 'success');
-    } catch (error) {
-      setLoading('btnNRP', false);
-      showMessage(error.message || 'Terjadi kesalahan jaringan.', 'error');
-    }
-  }
-</script>
-
-</body>
+      .subtitle {
+        text-align: center;
+        color: #666;
+        font-size: 14px;
+        margin-bottom: 25px;
+      }
+      label {
+        display: block;
+        margin-bottom: 8px;
+        font-weight: bold;
+        font-size: 14px;
+      }
+      input {
+        width: 100%;
+        padding: 13px;
+        border: 1px solid #ccc;
+        border-radius: 7px;
+        font-size: 16px;
+        margin-bottom: 16px;
+      }
+      button {
+        width: 100%;
+        padding: 13px;
+        background: #1769aa;
+        color: white;
+        border: 0;
+        border-radius: 7px;
+        font-size: 16px;
+        cursor: pointer;
+      }
+      button:disabled {
+        background: #999;
+        cursor: not-allowed;
+      }
+      .message {
+        margin-top: 16px;
+        padding: 12px;
+        border-radius: 7px;
+        font-size: 14px;
+        display: none;
+        line-height: 1.5;
+      }
+      .success {
+        display: block;
+        background: #e8f5e9;
+        color: #246b2b;
+      }
+      .error {
+        display: block;
+        background: #ffebee;
+        color: #b71c1c;
+      }
+      .step {
+        display: none;
+      }
+      .step.active {
+        display: block;
+      }
+      .resend {
+        margin-top: 14px;
+        background: #555;
+      }
+      .small {
+        font-size: 12px;
+        color: #777;
+        text-align: center;
+        margin-top: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h2>Employee Verification</h2>
+      <div class="subtitle">
+        Please enter your registered email
+      </div>
+      
+      <!-- STEP 1: EMAIL -->
+      <div id="stepEmail" class="step active">
+        <label for="email">Email</label>
+        <input type="email" id="email" placeholder="abc@gmail.com" autocomplete="email" >
+        <button id="btnEmail" onclick="requestOTP()">
+          Send OTP
+        </button>
+      </div>
+      
+      <!-- STEP 2: OTP -->
+      <div id="stepOTP" class="step">
+        <label for="otp">OTP Code</label>
+        <input type="text" id="otp" placeholder="******" inputmode="numeric" maxlength="6" autocomplete="one-time-code" >
+        <button id="btnOTP" onclick="verifyOTP()">
+          Verify OTP
+        </button>
+        <button id="btnResend" class="resend" onclick="resendOTP()" >
+          Resend OTP
+        </button>
+      </div>
+      
+      <!-- STEP 3: NRP -->
+      <div id="stepNRP" class="step">
+        <label for="nrp">Registered Employee ID (NRP)</label>
+        <input type="text" id="nrp" placeholder="KA123456" autocomplete="off" >
+        <button id="btnNRP" onclick="submitNRP()">
+          Submit
+        </button>
+      </div>
+      
+      <div id="message" class="message"></div>
+      
+      <div class="small">
+        Corporate Legal - Kiat Ananda Group
+      </div>
+    </div>
+    
+    <script>
+      // GANTI DENGAN URL /exec DARI DEPLOYMENT APPS SCRIPT ANDA
+      const API_URL = 'https://script.google.com/macros/s/AKfycbyaukZ2NsPhls76IOX9GTI9H2qOyYnF7n-hvP32UEz7BizYCk-ykwVaF77M5GJUQR3DPQ/exec';
+      
+      let challengeId = '';
+      let authToken = '';
+      let currentEmail = '';
+      
+      function showStep(stepId) {
+        document.querySelectorAll('.step').forEach(el => {
+          el.classList.remove('active');
+        });
+        document.getElementById(stepId).classList.add('active');
+        clearMessage();
+      }
+      
+      function showMessage(message, type) {
+        const el = document.getElementById('message');
+        el.textContent = message;
+        el.className = 'message ' + type;
+      }
+      
+      function clearMessage() {
+        const el = document.getElementById('message');
+        el.textContent = '';
+        el.className = 'message';
+      }
+      
+      function setLoading(buttonId, loading, text) {
+        const button = document.getElementById(buttonId);
+        button.disabled = loading;
+        
+        if (loading) {
+          button.dataset.originalText = button.textContent;
+          button.textContent = text || 'Processing...';
+        } else {
+          button.textContent = button.dataset.originalText || button.textContent;
+        }
+      }
+      
+      async function callApi(action, payload) {
+        const response = await fetch(API_URL, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: {
+            'Content-Type': 'text/plain;charset=utf-8'
+          },
+          body: JSON.stringify({
+            action: action,
+            ...payload
+          })
+        });
+        
+        if (!response.ok) {
+          throw new Error('Failed Connect to Server. (V201)');
+        }
+        
+        return await response.json();
+      }
+      
+      // STEP 1
+      async function requestOTP() {
+        const email = document.getElementById('email').value.trim();
+        
+        if (!email) {
+          showMessage('Email Required.', 'error');
+          return;
+        }
+        
+        currentEmail = email;
+        setLoading('btnEmail', true, 'Sending OTP...');
+        
+        try {
+          const result = await callApi('requestOtp', { email: email });
+          setLoading('btnEmail', false);
+          
+          if (!result.success) {
+            showMessage(result.message, 'error');
+            return;
+          }
+          
+          if (!result.challengeId) {
+            // Email tidak terdaftar (respons generik dari server)
+            showMessage(result.message, 'success');
+            return;
+          }
+          
+          challengeId = result.challengeId;
+          showStep('stepOTP');
+          showMessage(result.message, 'success');
+        } catch (error) {
+          setLoading('btnEmail', false);
+          showMessage(error.message || 'A network error occurred. (V239)', 'error');
+        }
+      }
+      
+      // STEP 2
+      async function verifyOTP() {
+        const otp = document.getElementById('otp').value.trim();
+        
+        if (!/^\d{6}$/.test(otp)) {
+          showMessage('Enter 6 digit OTP.', 'error');
+          return;
+        }
+        
+        setLoading('btnOTP', true, 'Verifying...');
+        
+        try {
+          const result = await callApi('verifyOtp', {
+            challengeId: challengeId,
+            otp: otp
+          });
+          setLoading('btnOTP', false);
+          
+          if (!result.success) {
+            showMessage(result.message, 'error');
+            return;
+          }
+          
+          authToken = result.authToken;
+          showStep('stepNRP');
+          showMessage('Email successfully verified. Please enter your Employee ID (NRP).', 'success');
+        } catch (error) {
+          setLoading('btnOTP', false);
+          showMessage(error.message || 'A network error occurred. (V271)', 'error');
+        }
+      }
+      
+      // Kirim ulang OTP
+      function resendOTP() {
+        showStep('stepEmail');
+        document.getElementById('email').value = currentEmail;
+        showMessage(
+          'Please click `Resend OTP`. OTP requests are limited to once every 60 seconds.',
+          'success'
+        );
+      }
+      
+      // STEP 3
+      async function submitNRP() {
+        const nrp = document.getElementById('nrp').value.trim();
+        
+        if (!nrp) {
+          showMessage('Employee ID (NRP) Required.', 'error');
+          return;
+        }
+        
+        setLoading('btnNRP', true, 'Verifying...');
+        
+        try {
+          const result = await callApi('validateNrp', {
+            authToken: authToken,
+            nrp: nrp
+          });
+          setLoading('btnNRP', false);
+          
+          if (!result.success) {
+            showMessage(result.message, 'error');
+            return;
+          }
+          
+          const successMsg = result.message;
+          
+          document.getElementById('email').value = '';
+          document.getElementById('otp').value = '';
+          document.getElementById('nrp').value = '';
+          
+          challengeId = '';
+          authToken = '';
+          currentEmail = '';
+          
+          showStep('stepEmail');
+          showMessage(successMsg, 'success');
+        } catch (error) {
+          setLoading('btnNRP', false);
+          showMessage(error.message || 'A network error occurred. (V322)', 'error');
+        }
+      }
+    </script>
+  </body>
 </html>
