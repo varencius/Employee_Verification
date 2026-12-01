@@ -302,55 +302,46 @@
           setLoading('btnNRP', false);
           
           if (!result.success) {
-            const targetUrl = result.redirectUrl || '';
-            const aliasText = result.linkText || 'Click Here';
-            const successMsg = result.message || 'Success Registered. Please click the following URL :';
-            
-            document.getElementById('email').value = '';
-            document.getElementById('otp').value = '';
-            document.getElementById('nrp').value = '';
-            
-            challengeId = '';
-            authToken = '';
-            currentEmail = '';
-            
-            showStep('stepEmail');
-            
-            if (targetUrl) {
-              const safeUrl = targetUrl.replace(/"/g, '&quot;');
-              const htmlMsg =
-                successMsg +
-                ' Please <a href="' +
-                safeUrl +
-                '" target="_blank" rel="noopener noreferrer">' +
-                aliasText +
-                '</a> if you are not redirected automatically.';
-              
-              showMessage(htmlMsg, 'success', true);
-              
-              setTimeout(function () {
-                window.location.href = targetUrl;
-              }, 1500);
-            } else {
-              showMessage(successMsg, 'success', false);
-            }
+            showMessage(result.message, 'error');
+            return;
           }
           
-          const successMsg = result.message;
-          
+          // Jika BERHASIL, jalankan bagian di bawah ini
+          const targetUrl = result.redirectUrl || '';
+          const aliasText = result.linkText || 'Click Here';
+          const successMsg = result.message || 'Success Registered.';
+      
           document.getElementById('email').value = '';
           document.getElementById('otp').value = '';
           document.getElementById('nrp').value = '';
-          
+      
           challengeId = '';
           authToken = '';
           currentEmail = '';
-          
+      
           showStep('stepEmail');
-          showMessage(successMsg, 'success');
+      
+          if (targetUrl) {
+            const safeUrl = targetUrl.replace(/"/g, '&quot;');
+            const htmlMsg =
+              successMsg +
+              ' <a href="' +
+              safeUrl +
+              '" target="_blank" rel="noopener noreferrer">' +
+              aliasText +
+              '</a> (redirecting...)';
+      
+            showMessage(htmlMsg, 'success', true);
+      
+            setTimeout(function () {
+              window.location.href = targetUrl;
+            }, 1500);
+          } else {
+            showMessage(successMsg, 'success', false);
+          }
         } catch (error) {
           setLoading('btnNRP', false);
-          showMessage(error.message || 'A network error occurred. (V322)', 'error');
+          showMessage(error.message || 'A network error occurred. (V353)', 'error');
         }
       }
     </script>
