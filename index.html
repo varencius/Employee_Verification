@@ -144,7 +144,7 @@
     
     <script>
       // GANTI DENGAN URL /exec DARI DEPLOYMENT APPS SCRIPT ANDA
-      const API_URL = 'https://script.google.com/macros/s/AKfycbwsNEEFnhIJR-a5uiJoHlaLhjmjDwKuXrmOyc-J7T-89Dg6Fq7ighueac_1oJsQq2z0uA/exec';
+      const API_URL = 'https://script.google.com/macros/s/AKfycbwyoEjAyonyXYgxqc23MotpAVUTtCAsP1pUYpIKT-kIofobz1eUvO2Uk-JEvHhg8cse4w/exec';
       
       let challengeId = '';
       let authToken = '';
@@ -200,7 +200,7 @@
         });
         
         if (!response.ok) {
-          throw new Error('Failed Connect to Server. (V201)');
+          throw new Error('Failed Connect to Server. (V203)');
         }
         
         return await response.json();
@@ -238,7 +238,7 @@
           showMessage(result.message, 'success');
         } catch (error) {
           setLoading('btnEmail', false);
-          showMessage(error.message || 'A network error occurred. (V239)', 'error');
+          showMessage(error.message || 'A network error occurred. (V241)', 'error');
         }
       }
       
@@ -270,7 +270,7 @@
           showMessage('Email successfully verified. Please enter your Employee ID (NRP).', 'success');
         } catch (error) {
           setLoading('btnOTP', false);
-          showMessage(error.message || 'A network error occurred. (V271)', 'error');
+          showMessage(error.message || 'A network error occurred. (V273)', 'error');
         }
       }
       
@@ -333,16 +333,20 @@
               '</a> (redirecting...)';
       
             showMessage(htmlMsg, 'success', true);
-      
-            setTimeout(function () {
-              window.location.href = targetUrl;
-            }, 1500);
+
+            // waiting sebelum direct
+            //setTimeout(function () {
+            //  window.location.href = targetUrl;
+            //}, 1500);
+            
+            // Langsung redirect tanpa delay
+            window.location.href = targetUrl;
           } else {
             showMessage(successMsg, 'success', false);
           }
         } catch (error) {
           setLoading('btnNRP', false);
-          showMessage(error.message || 'A network error occurred. (V353)', 'error');
+          showMessage(error.message || 'A network error occurred. (V349)', 'error');
         }
       }
     </script>
